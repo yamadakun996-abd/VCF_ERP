@@ -1,0 +1,6 @@
+Flask==3.0.3
+Werkzeug==3.0.3
+waitress==3.0.0
+pyotp==2.10.0
+qrcode==8.2
+Pillow==12.3.0

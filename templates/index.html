@@ -1,0 +1,2280 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V.C.F - Gestion de Stock & Production</title>
+    <link rel="stylesheet" href="/static/css/style.css?v=p21">
+    <script src="/static/js/vendor/chart.umd.min.js"></script>
+    <script src="/static/js/vendor/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div id="globalLoadingBar" class="global-loading-bar"></div>
+    <div id="app">
+        <!-- Header -->
+        <header class="main-header">
+            <div class="header-left">
+                <button type="button" id="navToggle" class="nav-toggle" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mainNav">☰</button>
+                <h1>V.C.F</h1>
+                <span class="subtitle">Vinaigrerie Continentale de Fès</span>
+            </div>
+            <div class="header-center">
+                <div class="global-search" id="globalSearchWrap">
+                    <span class="global-search-icon" aria-hidden="true">🔍</span>
+                    <input type="text" id="globalSearchInput" placeholder="Rechercher un client, produit, BL, facture..." autocomplete="off">
+                    <div id="globalSearchResults" class="global-search-results"></div>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="notif-center" id="notifCenter">
+                    <button type="button" id="btnNotifBell" class="notif-bell" aria-label="Notifications">
+                        🔔<span id="notifBadgeCount" class="notif-count" style="display:none;">0</span>
+                    </button>
+                    <div id="notifDropdown" class="notif-dropdown"></div>
+                </div>
+                <span id="userInfo">Utilisateur</span>
+                <span id="roleBadge" class="badge">Role</span>
+                <button id="btnLogout" class="btn btn-sm btn-danger">Déconnexion</button>
+            </div>
+        </header>
+        
+        <!-- Navigation -->
+        <nav class="main-nav" id="mainNav">
+            <button class="nav-btn active" data-section="dashboard">Tableau de bord <span id="stockAlertBadge" class="badge badge-out" style="display:none;">0</span></button>
+
+            <div class="nav-dropdown">
+                <button type="button" class="nav-btn nav-dropdown-toggle">Achats &amp; Stock ▾</button>
+                <div class="nav-dropdown-menu">
+                    <button class="nav-btn" data-section="purchase_orders">Bon de Commande</button>
+                    <button class="nav-btn" data-section="suppliers">Fournisseurs</button>
+                    <button class="nav-btn" data-section="raw_materials">Matières Premières</button>
+                    <button class="nav-btn" data-section="stock_history">Historique</button>
+                </div>
+            </div>
+
+            <div class="nav-dropdown">
+                <button type="button" class="nav-btn nav-dropdown-toggle">Production ▾</button>
+                <div class="nav-dropdown-menu">
+                    <button class="nav-btn" data-section="recipes">Production (Recettes)</button>
+                    <button class="nav-btn" data-section="production_orders">Bon de Charge</button>
+                    <button class="nav-btn" data-section="products">Produits Finis (Stock)</button>
+                    <button class="nav-btn" data-section="prices">Prix</button>
+                </div>
+            </div>
+
+            <div class="nav-dropdown">
+                <button type="button" class="nav-btn nav-dropdown-toggle">Ventes ▾</button>
+                <div class="nav-dropdown-menu">
+                    <button class="nav-btn" data-section="delivery_notes">Bon de Livraison</button>
+                    <button class="nav-btn" data-section="return_notes">Bon de Retour</button>
+                    <button class="nav-btn" data-section="free_issues" style="display:none;">Bon de sortie gratuite</button>
+                    <button class="nav-btn" data-section="invoices">Facture</button>
+                    <button class="nav-btn" data-section="clients">Clients</button>
+                    <button class="nav-btn" data-section="sales_recap">Recap des ventes</button>
+                    <button class="nav-btn" data-section="etat_report">État de facture mensuel (ETAT)</button>
+                    <button class="nav-btn" data-section="settlements">État des règlements</button>
+                </div>
+            </div>
+
+            <div class="nav-dropdown">
+                <button type="button" class="nav-btn nav-dropdown-toggle">RH &amp; Finance ▾</button>
+                <div class="nav-dropdown-menu">
+                    <button class="nav-btn" data-section="salaries">Masse Salariale</button>
+                    <button class="nav-btn" data-section="sellers">Vendeurs</button>
+                    <button class="nav-btn" data-section="expenses">Charges &amp; Dépenses</button>
+                </div>
+            </div>
+
+            <div class="nav-dropdown">
+                <button type="button" class="nav-btn nav-dropdown-toggle">Système ▾</button>
+                <div class="nav-dropdown-menu">
+                    <button class="nav-btn" data-section="stock_requests" id="navStockRequests" style="display:none;">Demandes en attente <span id="pendingRequestsBadge" class="badge badge-low" style="display:none;">0</span></button>
+                    <button class="nav-btn admin-only" data-section="users">Utilisateurs</button>
+                    <button class="nav-btn" data-section="audit_log" id="navAuditLog" style="display:none;">Journal d'Audit</button>
+                    <button class="nav-btn admin-only" data-section="admin_tools">Administration Système</button>
+                </div>
+            </div>
+        </nav>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- DASHBOARD -->
+            <section id="dashboard" class="section active">
+                <h2>Tableau de bord</h2>
+                <div class="dashboard-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="dashNbProducts">0</div>
+                        <div class="stat-label">Produits Finis</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="dashNbRaw">0</div>
+                        <div class="stat-label">Matières Premières</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="dashNbMovements">0</div>
+                        <div class="stat-label">Mouvements de Stock</div>
+                    </div>
+                    <div class="stat-card highlight">
+                        <div class="stat-value" id="dashCA">0 DH</div>
+                        <div class="stat-label">Chiffre d'affaires</div>
+                        <div class="ca-filter">
+                            <select id="caPreset" onchange="applyDatePreset('caPreset', 'caStart', 'caEnd', 'btnFilterCA')">
+                                <option value="">Période personnalisée</option>
+                                <option value="today">Aujourd'hui</option>
+                                <option value="week">Cette semaine</option>
+                                <option value="month">Ce mois</option>
+                                <option value="last_month">Mois précédent</option>
+                                <option value="year">Cette année</option>
+                            </select>
+                            <input type="date" id="caStart" placeholder="Début">
+                            <input type="date" id="caEnd" placeholder="Fin">
+                            <button id="btnFilterCA" class="btn btn-sm">Filtrer</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="dashboard-alerts">
+                    <h3>Alertes Stock</h3>
+                    <div id="dashAlerts" class="alerts-grid">
+                        <!-- Rempli par JS -->
+                    </div>
+                </div>
+                
+                <div class="dashboard-charts">
+                    <div class="top-section">
+                        <h3>Top 5 Produits Vendus (Montant)</h3>
+                        <canvas id="chartTopProducts" height="220"></canvas>
+                    </div>
+                    <div class="top-section">
+                        <h3>État du Stock</h3>
+                        <canvas id="chartStockStatus" height="220"></canvas>
+                    </div>
+                </div>
+
+                <div class="dashboard-tops">
+                    <div class="top-section">
+                        <h3>Top 5 Produits Vendus</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Produit</th><th>Code</th><th>Qté</th><th>Montant</th></tr></thead>
+                            <tbody id="topProductsBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="top-section">
+                        <h3>Top 5 Retours</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Produit</th><th>Code</th><th>Qté retournée</th></tr></thead>
+                            <tbody id="topReturnsBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="top-section">
+                        <h3>Top 5 Clients</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Client</th><th>Commandes</th><th>Montant total</th></tr></thead>
+                            <tbody id="topClientsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="top-section" style="margin-top:20px;">
+                    <h3>Performance des Produits Finis — Mois en cours</h3>
+                    <div class="filters">
+                        <input type="text" id="productStatsSearch" placeholder="Rechercher un produit..." aria-label="Rechercher un produit...">
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Code</th><th>Nom</th><th>Qté vendue (mois)</th>
+                                <th>CA généré (mois)</th><th>Nb ventes</th><th>Stock actuel</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productStatsBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════════════════
+                     CENTRE DE CONTRÔLE ADMINISTRATIF — PARTIE 4, 13, 16-19
+                     Visible uniquement pour les rôles ayant accès aux données financières
+                     (masqué pour Worker — voir PARTIE 29) ═══════════════════════════════ -->
+                <div id="dashboardFinancialSection" style="display:none;margin-top:30px;">
+                    <div class="section-header">
+                        <h2>Situation Financière</h2>
+                        <label style="display:flex;align-items:center;gap:8px;">Mois :
+                            <input type="month" id="dashboardMonth">
+                        </label>
+                        <button id="btnRefreshDashboardMonth" class="btn btn-sm">Actualiser</button>
+                        <button onclick="printFinancialSituation()" class="btn btn-secondary btn-sm">🖨 Imprimer / PDF</button>
+                    </div>
+
+                    <!-- Phase 4 §4 : Vue par profil — filtre d'affichage des panneaux ci-dessous.
+                         Ne modifie aucune permission : toute personne ayant accès à ce tableau de
+                         bord voit toujours les mêmes données qu'avant, ce sélecteur ne fait
+                         qu'organiser leur présentation par domaine (Finance/Production/Commercial),
+                         à l'image d'un ERP mature. -->
+                    <div class="dash-view-switch" id="dashViewSwitch">
+                        <button type="button" class="dash-view-btn active" data-dash-view="all">Tout</button>
+                        <button type="button" class="dash-view-btn" data-dash-view="finance">Finance</button>
+                        <button type="button" class="dash-view-btn" data-dash-view="production">Production</button>
+                        <button type="button" class="dash-view-btn" data-dash-view="commercial">Commercial</button>
+                    </div>
+
+                    <!-- KPI (PARTIE 17) -->
+                    <div class="dashboard-grid" id="dashKpiGrid"></div>
+
+                    <!-- Résultat financier (PARTIE 4, 19) -->
+                    <div class="top-section" data-dash-group="finance" style="margin-top:20px;">
+                        <h3>Résultat financier estimé</h3>
+                        <div id="dashFinancialResult"></div>
+                        <table class="data-table" style="margin-top:12px;">
+                            <thead><tr><th>Répartition des charges par catégorie</th><th>Montant</th></tr></thead>
+                            <tbody id="dashChargesBreakdown"></tbody>
+                        </table>
+                        <p style="font-size:11px;color:#888;margin-top:6px;">Résultat estimé — n'est pas une comptabilité officielle complète.</p>
+                    </div>
+
+                    <!-- Alertes Stock par statut (PARTIE 16.1) -->
+                    <div class="top-section" data-dash-group="production" style="margin-top:20px;">
+                        <h3>Alertes Stock</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Matière / Produit</th><th>Stock actuel</th><th>Seuil</th><th>Statut</th></tr></thead>
+                            <tbody id="dashStockAlertsBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Performance des Vendeurs (PARTIE 13) -->
+                    <div class="top-section" data-dash-group="commercial" style="margin-top:20px;">
+                        <h3>Performance des Vendeurs</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Vendeur</th><th>Ville/Zone</th><th>Clients</th><th>Ventes</th><th>Commission</th><th>Prime</th><th>Salaire</th><th>Total</th></tr></thead>
+                            <tbody id="dashSellersPerfBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Production actuelle (PARTIE 16.2) -->
+                    <div class="top-section" data-dash-group="production" style="margin-top:20px;">
+                        <h3>Production actuelle</h3>
+                        <div id="dashProductionCounts" style="margin-bottom:8px;color:#555;font-size:13px;"></div>
+                        <table class="data-table">
+                            <thead><tr><th>Bon de Charge</th><th>Produit</th><th>Quantité</th><th>Statut</th><th>Date</th><th>Responsable</th></tr></thead>
+                            <tbody id="dashProductionBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Achats / Bons de Commande (PARTIE 16.3) -->
+                    <div class="top-section" data-dash-group="production" style="margin-top:20px;">
+                        <h3>Achats / Bons de Commande</h3>
+                        <div id="dashPurchaseCounts" style="margin-bottom:8px;color:#555;font-size:13px;"></div>
+                        <table class="data-table">
+                            <thead><tr><th>Numéro BC</th><th>Fournisseur</th><th>Montant</th><th>Statut</th><th>Date</th></tr></thead>
+                            <tbody id="dashPurchasesBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Bons de Livraison / Ventes (PARTIE 16.4) -->
+                    <div class="top-section" data-dash-group="commercial" style="margin-top:20px;">
+                        <h3>Bons de Livraison / Ventes récentes</h3>
+                        <div id="dashDeliveryCounts" style="margin-bottom:8px;color:#555;font-size:13px;"></div>
+                        <table class="data-table">
+                            <thead><tr><th>Numéro BL</th><th>Client</th><th>Vendeur</th><th>Montant</th><th>Paiement</th><th>Statut</th><th>Date</th></tr></thead>
+                            <tbody id="dashDeliveriesBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Recap des ventes par client -->
+                    <div class="top-section" data-dash-group="commercial" style="margin-top:20px;">
+                        <div class="section-header"><h3>Recap des ventes par client</h3><button class="btn btn-sm btn-secondary" onclick="showSection('sales_recap')">Voir détail</button></div>
+                        <table class="data-table"><thead><tr><th>Client</th><th>Total ventes</th><th>BL</th><th>Payé</th><th>Reste</th><th>Dernière commande</th></tr></thead><tbody id="dashSalesRecapBody"></tbody></table>
+                    </div>
+
+                    <!-- État des règlements -->
+                    <div class="top-section" data-dash-group="finance" style="margin-top:20px;">
+                        <div class="section-header"><h3>État des règlements</h3><button class="btn btn-sm btn-secondary" onclick="showSection('settlements')">Voir détail</button></div>
+                        <div id="dashSettlementSummary" class="dashboard-grid" style="margin-top:10px;"></div>
+                    </div>
+
+                    <!-- Activités administratives (PARTIE 16.6) -->
+                    <div class="top-section" style="margin-top:20px;">
+                        <h3>Activités administratives récentes</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Heure</th><th>Utilisateur</th><th>Action</th><th>Module</th><th>Détails</th></tr></thead>
+                            <tbody id="dashActivitiesBody"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Situation commerciale par zone (Modification 2) -->
+                    <div class="top-section" style="margin-top:20px;">
+                        <div class="section-header">
+                            <h3>Situation commerciale par zone</h3>
+                            <label style="display:flex;align-items:center;gap:8px;">Zone :
+                                <select id="dashZoneSelect"><option value="">Toutes les zones</option></select>
+                            </label>
+                        </div>
+                        <div class="dashboard-grid" id="dashZoneKpiGrid" style="margin-top:10px;"></div>
+                        <table class="data-table" style="margin-top:12px;">
+                            <thead>
+                                <tr>
+                                    <th>Client</th><th>Bons de Livraison</th><th>Bons de Commande</th>
+                                    <th>Chiffre d'affaires</th><th>Payé</th><th>Reste à payer</th>
+                                    <th>Retours</th><th>État du règlement</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashZoneClientsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- PRODUITS FINIS -->
+            <section id="products" class="section">
+                <div class="section-header">
+                    <h2>Produits Finis</h2>
+                    <div style="display:flex;gap:8px;">
+                        <button id="btnExportProducts" class="btn btn-secondary">⬇ Exporter (Excel)</button>
+                        <button id="btnAddProduct" class="btn btn-primary admin-only">+ Nouveau Produit</button>
+                    </div>
+                </div>
+                <div class="filters">
+                    <input type="text" id="productSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="startBarcodeScan('productSearch')" aria-label="Rechercher par code-barres">📷 Scanner</button>
+                    <select id="productFilterStatus">
+                        <option value="">Tous les statuts</option>
+                        <option value="ok">Stock OK</option>
+                        <option value="low">Stock Faible</option>
+                        <option value="out">Épuisé</option>
+                    </select>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th data-sort-key="products" data-sort-field="product_code" data-sort-type="string" onclick="sortTableBy('products','product_code','string')" style="cursor:pointer;" aria-label="Trier par code">Code</th>
+                            <th data-sort-key="products" data-sort-field="name" data-sort-type="string" onclick="sortTableBy('products','name','string')" style="cursor:pointer;" aria-label="Trier par nom">Nom</th>
+                            <th data-sort-key="products" data-sort-field="unit_price" data-sort-type="number" onclick="sortTableBy('products','unit_price','number')" style="cursor:pointer;" aria-label="Trier par prix">Prix (DH)</th>
+                            <th data-sort-key="products" data-sort-field="quantity" data-sort-type="number" onclick="sortTableBy('products','quantity','number')" style="cursor:pointer;" aria-label="Trier par stock">Stock réel</th>
+                            <th>Réservé</th><th>Disponible</th><th>Conditionnement</th>
+                            <th>Statut</th>
+                            <th data-sort-key="products" data-sort-field="updated_at" data-sort-type="string" onclick="sortTableBy('products','updated_at','string')" style="cursor:pointer;" aria-label="Trier par date">Dernière MAJ</th>
+                            <th>Par</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- MATIERES PREMIERES -->
+            <section id="raw_materials" class="section">
+                <div class="section-header">
+                    <h2>Matières Premières</h2>
+                    <div style="display:flex;gap:8px;">
+                        <button id="btnExportRaw" class="btn btn-secondary">⬇ Exporter (Excel)</button>
+                        <button id="btnAddRawMaterial" class="btn btn-primary admin-only">+ Nouvelle Matière</button>
+                    </div>
+                </div>
+                <div class="filters">
+                    <input type="text" id="rawSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                    <select id="rawFilterCategory">
+                        <option value="">Toutes catégories</option>
+                        <option value="chimique">Produits chimiques</option>
+                        <option value="emballage">Articles de conditionnement</option>
+                        <option value="naturelle">Matières premières naturelles</option>
+                    </select>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Code</th><th>Nom</th><th>Catégorie</th><th>Unité</th><th>Qté</th>
+                            <th>Statut</th><th>Dernière MAJ</th><th>Par</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rawMaterialsBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- RECETTES / PRODUCTION -->
+            <section id="recipes" class="section">
+                <div class="section-header">
+                    <h2>Production</h2>
+                    <div style="display:flex;gap:8px;">
+                        <button id="btnAddRecipe" class="btn btn-primary admin-only">+ Nouvelle Recette</button>
+                        <button id="btnNewProduction" class="btn btn-success">+ Nouvelle Production</button>
+                    </div>
+                </div>
+                <div class="split-panel">
+                    <div class="panel-left">
+                        <h3>Liste des recettes</h3>
+                        <div id="recipesList" class="list-box"></div>
+                    </div>
+                    <div class="panel-right">
+                        <h3>Détail de la recette</h3>
+                        <div id="recipeDetail" class="detail-box">
+                            <p class="empty-state">Sélectionnez une recette pour voir les détails</p>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top:25px;">
+                    <h3>Historique des Productions</h3>
+                    <div class="filters">
+                        <input type="text" id="productionHistorySearch" placeholder="Rechercher (n°, recette, produit)..." aria-label="Rechercher (n°, recette, produit)...">
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>N° Production</th><th>Recette</th><th>Produit</th><th>Lots</th><th>Unités produites</th>
+                                <th>Date</th><th>Utilisateur</th><th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productionHistoryBody"></tbody>
+                    </table>
+                </div>
+            </section>
+            
+            <!-- BONS DE LIVRAISON -->
+            <section id="delivery_notes" class="section">
+                <div class="section-header">
+                    <h2>Bons de Livraison</h2>
+                    <button id="btnAddDeliveryNote" class="btn btn-primary">+ Nouveau BL</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="deliverySearch" placeholder="Rechercher (n° ou client)..." aria-label="Rechercher (n° ou client)...">
+                    <select id="deliveryFilterClient"><option value="">Tous les clients</option></select>
+                    <select id="deliveryFilterStatus">
+                        <option value="">Tous statuts</option>
+                        <option value="Brouillon">Brouillon</option>
+                        <option value="Validé">Validé</option>
+                        <option value="Annulé">Annulé</option>
+                    </select>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th data-sort-key="delivery_notes" data-sort-field="number" data-sort-type="string" onclick="sortTableBy('delivery_notes','number','string')" style="cursor:pointer;" aria-label="Trier par numéro">N°</th>
+                            <th data-sort-key="delivery_notes" data-sort-field="client_name" data-sort-type="string" onclick="sortTableBy('delivery_notes','client_name','string')" style="cursor:pointer;" aria-label="Trier par client">Client</th>
+                            <th data-sort-key="delivery_notes" data-sort-field="date" data-sort-type="string" onclick="sortTableBy('delivery_notes','date','string')" style="cursor:pointer;" aria-label="Trier par date">Date</th>
+                            <th>Ville</th><th>Mode Paiement</th>
+                            <th>Sous-total</th><th>Remise</th>
+                            <th data-sort-key="delivery_notes" data-sort-field="total" data-sort-type="number" onclick="sortTableBy('delivery_notes','total','number')" style="cursor:pointer;" aria-label="Trier par total">Total</th>
+                            <th>Statut</th><th>Déclaration</th><th>Charges logistique</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="deliveryNotesBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- FACTURES -->
+            <section id="invoices" class="section">
+                <div class="section-header">
+                    <h2>Factures</h2>
+                    <div>
+                        <button id="btnExportInvoices" class="btn btn-secondary">⬇ Exporter (Excel)</button>
+                        <button id="btnAddInvoice" class="btn btn-primary">+ Nouvelle Facture</button>
+                    </div>
+                </div>
+                <div class="filters">
+                    <input type="text" id="invoiceSearch" placeholder="Rechercher (n° ou client)..." aria-label="Rechercher (n° ou client)...">
+                    <select id="invoiceFilterClient"><option value="">Tous les clients</option></select>
+                    <select id="invoiceFilterStatus">
+                        <option value="">Tous statuts</option>
+                        <option value="Brouillon">Brouillon</option>
+                        <option value="Validé">Validé</option>
+                        <option value="Annulé">Annulé</option>
+                    </select>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th data-sort-key="invoices" data-sort-field="number" data-sort-type="string" onclick="sortTableBy('invoices','number','string')" style="cursor:pointer;" aria-label="Trier par numéro">N°</th>
+                            <th data-sort-key="invoices" data-sort-field="client_name" data-sort-type="string" onclick="sortTableBy('invoices','client_name','string')" style="cursor:pointer;" aria-label="Trier par client">Client</th>
+                            <th data-sort-key="invoices" data-sort-field="date" data-sort-type="string" onclick="sortTableBy('invoices','date','string')" style="cursor:pointer;" aria-label="Trier par date">Date</th>
+                            <th>HT</th><th>TVA</th>
+                            <th data-sort-key="invoices" data-sort-field="ttc" data-sort-type="number" onclick="sortTableBy('invoices','ttc','number')" style="cursor:pointer;" aria-label="Trier par TTC">TTC</th>
+                            <th>Statut</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invoicesBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- BONS DE RETOUR -->
+            <section id="return_notes" class="section">
+                <div class="section-header">
+                    <h2>Bons de Retour</h2>
+                    <button id="btnAddReturnNote" class="btn btn-primary">+ Nouveau Retour</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="returnSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                    <select id="returnFilterClient"><option value="">Tous les clients</option></select>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>N°</th><th>Client</th><th>Date</th><th>Statut</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="returnNotesBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- BON DE SORTIE GRATUITE -->
+            <section id="free_issues" class="section">
+                <div class="section-header">
+                    <h2>Bons de sortie gratuite</h2>
+                    <button id="btnFiNew" class="btn btn-primary">+ Nouveau bon</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="fiQ" placeholder="N° ou bénéficiaire" aria-label="Rechercher">
+                    <input type="date" id="fiStart" aria-label="Du"><input type="date" id="fiEnd" aria-label="Au">
+                    <select id="fiStatus" aria-label="Statut"><option value="">Tous les statuts</option><option>Brouillon</option><option>Validé</option><option>Annulé</option></select>
+                    <button id="btnFiFilter" class="btn btn-secondary">Appliquer</button><button id="btnFiReset" class="btn btn-secondary">Réinitialiser</button>
+                </div>
+                <table class="data-table"><thead><tr><th>N°</th><th>Date</th><th>Bénéficiaire</th><th>Type</th><th class="n">Lignes</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="fiBody"></tbody></table>
+                <div class="pagination-footer"><button class="btn btn-sm btn-secondary" id="fiPrev">‹ Précédent</button><span id="fiPageInfo"></span><button class="btn btn-sm btn-secondary" id="fiNext">Suivant ›</button></div>
+            </section>
+
+            <!-- BONS DE CHARGE -->
+            <section id="production_orders" class="section">
+                <div class="section-header">
+                    <h2>Bons de Charge (Production)</h2>
+                    <button id="btnAddProductionOrder" class="btn btn-primary">+ Nouvel Ordre</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="poSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                    <select id="poFilterStatus">
+                        <option value="">Tous statuts</option>
+                        <option value="Brouillon">Brouillon</option>
+                        <option value="En cours">En cours</option>
+                        <option value="Terminé">Terminé</option>
+                        <option value="Annulé">Annulé</option>
+                    </select>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>N°</th><th>Date</th><th>Responsable</th><th>Produit</th><th>Code</th>
+                            <th>Qté</th><th>Statut</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productionOrdersBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- PRIX (Phase 17) : source unique des deux tarifs VCF -->
+            <section id="prices" class="section">
+                <div class="section-header"><h2>Prix</h2></div>
+                <p class="hint-text">Deux tarifs indépendants par produit. Les nouvelles commandes utilisent ces valeurs ; les documents déjà créés conservent leurs prix.</p>
+                <div class="filters">
+                    <input type="search" id="priceSearch" placeholder="Rechercher par nom ou code produit…" aria-label="Rechercher un produit" autocomplete="off">
+                </div>
+                <table class="data-table" id="pricesTable">
+                    <thead><tr><th>Code</th><th>Désignation</th><th>Prix distributeur (DH)</th><th>Prix gros (DH)</th><th>TVA % <small>(vide = défaut <span id="priceTvaDefault">20</span> %)</small></th><th>Actions</th></tr></thead>
+                    <tbody id="pricesBody"></tbody>
+                </table>
+                <div class="pagination-footer"><button class="btn btn-sm btn-secondary" id="pricesPrev">‹ Précédent</button><span id="pricesPageInfo"></span><button class="btn btn-sm btn-secondary" id="pricesNext">Suivant ›</button></div>
+            </section>
+
+            <!-- BONS DE COMMANDE -->
+            <section id="purchase_orders" class="section">
+                <div class="section-header">
+                    <h2>Bon de Commande</h2>
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:20px;border-bottom:2px solid #e0e0e0;padding-bottom:10px;">
+                    <button class="nav-btn active" data-subsection="achats" id="btnSubsectionAchats" style="margin:0;">Achats</button>
+                    <button class="nav-btn" data-subsection="ventes" id="btnSubsectionVentes" style="margin:0;">Ventes</button>
+                </div>
+
+                <!-- ACHATS -->
+                <div id="achatsSubsection" class="subsection" style="display:block;">
+                    <div class="section-header">
+                        <h3>Achats</h3>
+                        <div style="display:flex;gap:8px;">
+                            <button id="btnQuickAddRaw" class="btn btn-secondary admin-only">+ Nouvelle Matière</button>
+                            <button id="btnAddPurchaseOrder" class="btn btn-primary">+ Nouvelle Commande</button>
+                            <button id="btnReceptionSheet" class="btn btn-secondary">Fiche de réception MP</button>
+                        </div>
+                    </div>
+                    <div class="filters">
+                        <input type="text" id="poPurchaseSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                        <select id="poPurchaseFilterSupplier"><option value="">Tous fournisseurs</option></select>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>N°</th><th>Fournisseur</th><th>Date</th><th>Total</th><th>Statut</th><th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="purchaseOrdersBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- VENTES -->
+                <div id="ventesSubsection" class="subsection" style="display:none;">
+                                    <!-- COMMANDES PREVA (Phase 17) -->
+                <div id="interOrdersPanel" style="display:none;">
+                    <div class="section-header"><h3>Commandes de PREVA</h3></div>
+                    <table class="data-table" id="interOrdersTable">
+                        <thead><tr><th>N°</th><th>Origine</th><th>Date</th><th>Produits</th><th>Total HT</th><th>TVA</th><th>Total TTC</th><th>Statut</th><th>Actions</th></tr></thead>
+                        <tbody id="interOrdersBody"></tbody>
+                    </table>
+                </div>
+                                    <div class="section-header">
+                        <h3>Ventes</h3>
+                        <button id="btnAddSalesOrder" class="btn btn-primary">+ Nouvelle Commande</button>
+                    </div>
+                    <div class="filters">
+                        <input type="text" id="salesSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                        <select id="salesFilterClient"><option value="">Tous clients</option></select>
+                        <select id="salesFilterStatus">
+                            <option value="">Tous statuts</option>
+                            <option value="Brouillon">Brouillon</option>
+                            <option value="Validé">Validé</option>
+                            <option value="Annulé">Annulé</option>
+                        </select>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>N°</th><th>Client</th><th>Date</th><th>Total</th><th>Statut</th><th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="salesOrdersBody"></tbody>
+                    </table>
+                </div>
+            </section>
+            
+            <!-- CLIENTS -->
+            <section id="clients" class="section">
+                <div class="section-header">
+                    <h2>Clients</h2>
+                    <button id="btnAddClient" class="btn btn-primary admin-only">+ Nouveau Client</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="clientSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th data-sort-key="clients" data-sort-field="name" data-sort-type="string" onclick="sortTableBy('clients','name','string')" style="cursor:pointer;" aria-label="Trier par nom">Nom</th>
+                            <th>Adresse</th>
+                            <th data-sort-key="clients" data-sort-field="city" data-sort-type="string" onclick="sortTableBy('clients','city','string')" style="cursor:pointer;" aria-label="Trier par ville">Ville</th>
+                            <th>Téléphone</th><th>Remise %</th><th>ICE</th><th>Vendeur</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="clientsBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- FOURNISSEURS -->
+            <section id="suppliers" class="section">
+                <div class="section-header">
+                    <h2>Fournisseurs</h2>
+                    <button id="btnAddSupplier" class="btn btn-primary admin-only">+ Nouveau Fournisseur</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="supplierSearch" placeholder="Rechercher..." aria-label="Rechercher...">
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Nom</th><th>Contact</th><th>Téléphone</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="suppliersBody"></tbody>
+                </table>
+            </section>
+            
+            <!-- SALAIRES -->
+            <section id="salaries" class="section">
+                <div class="section-header">
+                    <h2>Masse Salariale</h2>
+                    <button id="btnAddEmployee" class="btn btn-primary admin-only">+ Nouvel Employé</button>
+                    <button id="btnAddSalaryRecord" class="btn btn-secondary admin-only">+ Enregistrer Heures</button>
+                    <button id="btnPrintPayroll" onclick="printPayroll()" class="btn btn-secondary">🖨 Imprimer / PDF</button>
+                </div>
+                <div id="salTabs" class="fx-tabs" style="display:none;">
+                    <button type="button" class="fx-tab active" data-sal-tab="hourly">Ouvriers payés à l'heure</button>
+                    <button type="button" class="fx-tab" data-sal-tab="fixed">Salariés à salaire fixe</button>
+                </div>
+                <div id="salHourlyPane">
+                <div class="filters">
+                    <select id="salaryFilterMonth">
+                        <option value="">Tous mois</option>
+                        <option value="1">Janvier</option><option value="2">Février</option>
+                        <option value="3">Mars</option><option value="4">Avril</option>
+                        <option value="5">Mai</option><option value="6">Juin</option>
+                        <option value="7">Juillet</option><option value="8">Août</option>
+                        <option value="9">Septembre</option><option value="10">Octobre</option>
+                        <option value="11">Novembre</option><option value="12">Décembre</option>
+                    </select>
+                    <input type="number" id="salaryFilterYear" placeholder="Année" min="2020" max="2100">
+                    <button id="btnFilterSalaries" class="btn btn-sm">Filtrer</button>
+                </div>
+                <h3>Employés</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Nom</th><th>Poste</th><th>Taux horaire</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="employeesBody"></tbody>
+                </table>
+
+                <h3 style="margin-top:30px;">Paie du mois (calcul automatique — PARTIE 6/7)</h3>
+                <div class="filters">
+                    <label style="display:flex;align-items:center;gap:6px;">Mois :
+                        <input type="month" id="payrollMonth">
+                    </label>
+                    <button id="btnRefreshPayroll" class="btn btn-sm">Actualiser</button>
+                    <label style="display:flex;align-items:center;gap:6px;">Impression :
+                        <select id="payrollPrintEmployee"><option value="">Toute la masse salariale</option></select>
+                    </label>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="printPayrollSelection()">🖨 Imprimer</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Employé</th><th>Heures totales</th><th>Salaire de base</th><th>Prime</th><th>Total à payer</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="employeePayrollBody"></tbody>
+                    <tfoot><tr style="font-weight:700;"><td colspan="4">Total masse salariale employés</td><td id="employeePayrollTotal">0 DH</td><td></td></tr></tfoot>
+                </table>
+
+                <h3 style="margin-top:30px;">Enregistrements de salaire</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Employé</th><th>Date</th><th>Heures</th><th>Salaire</th><th>Période</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="salaryRecordsBody"></tbody>
+                </table>
+                </div><!-- /salHourlyPane -->
+
+                <!-- Phase 20 : Salariés à salaire fixe (espace distinct des ouvriers payés à l'heure) -->
+                <div id="salFixedPane" style="display:none;">
+                    <div class="fx-subtabs">
+                        <button type="button" class="fx-sub active" data-fx="fiches">Fiches</button>
+                        <button type="button" class="fx-sub" data-fx="presences">Présences / absences</button>
+                        <button type="button" class="fx-sub" data-fx="paie">Paie du mois</button>
+                        <button type="button" class="fx-sub" data-fx="params">Paramètres</button>
+                    </div>
+
+                    <div id="fxFiches" class="fx-panel">
+                        <div class="filters">
+                            <button id="btnFxNewEmp" type="button" class="btn btn-primary" style="display:none;">+ Nouveau salarié</button>
+                            <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="fxShowInactive"> Afficher les fiches désactivées</label>
+                        </div>
+                        <table class="data-table">
+                            <thead><tr><th>Matricule</th><th>Nom et prénom</th><th>Poste</th><th>Date d'embauche</th><th>Salaire de base</th><th>Statut</th><th>Actions</th></tr></thead>
+                            <tbody id="fxEmpBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="fxPresences" class="fx-panel" style="display:none;">
+                        <div class="filters">
+                            <select id="fxAttEmp"></select>
+                            <input type="month" id="fxAttMonth">
+                            <button type="button" id="btnFxAttLoad" class="btn btn-sm">Afficher</button>
+                        </div>
+                        <div id="fxAttForm" class="filters">
+                            <input type="date" id="fxAttDate" aria-label="Date">
+                            <input type="date" id="fxAttEnd" aria-label="Date de fin (facultative)" title="Date de fin (facultative)">
+                            <select id="fxAttKind"></select>
+                            <input type="text" id="fxAttNote" placeholder="Note (facultative)" maxlength="200">
+                            <button type="button" id="btnFxAttAdd" class="btn btn-primary btn-sm">Enregistrer</button>
+                        </div>
+                        <p class="fx-hint">Seules les journées de nature <b>« Absence non rémunérée »</b> entraînent une retenue (salaire de base ÷ base mensuelle). Dimanches, repos hebdomadaires, jours fériés, congés et absences rémunérées ne sont jamais déduits automatiquement ; une journée sans saisie n'est pas une absence.</p>
+                        <table class="data-table">
+                            <thead><tr><th>Date</th><th>Nature</th><th>Note</th><th>Actions</th></tr></thead>
+                            <tbody id="fxAttBody"></tbody>
+                            <tfoot><tr style="font-weight:700;"><td colspan="3">Jours d'absence non rémunérée du mois</td><td id="fxAttUnpaid">0</td></tr></tfoot>
+                        </table>
+                    </div>
+
+                    <div id="fxPaie" class="fx-panel" style="display:none;">
+                        <div class="filters">
+                            <label style="display:flex;align-items:center;gap:6px;">Mois : <input type="month" id="fxPayMonth"></label>
+                            <button type="button" id="btnFxCalc" class="btn btn-primary" style="display:none;">Calculer la paie du mois</button>
+                            <button type="button" id="btnFxPrintAll" class="btn btn-secondary" style="display:none;">🖨 Imprimer tous les bulletins</button>
+                        </div>
+                        <table class="data-table">
+                            <thead><tr><th>Salarié</th><th>Abs. non rém.</th><th>Total gains</th><th>CNSS</th><th>AMO</th><th>I.R. (saisie)</th><th>Net à payer</th><th>Statut</th><th>Actions</th></tr></thead>
+                            <tbody id="fxPayBody"></tbody>
+                            <tfoot><tr style="font-weight:700;"><td colspan="6">Total net à payer (bulletins du mois)</td><td id="fxPayTotal">0,00 DH</td><td colspan="2"></td></tr></tfoot>
+                        </table>
+                        <p class="fx-hint">CNSS et AMO sont calculées automatiquement ; l'I.R. se saisit manuellement (0,00 accepté). Un bulletin clôturé n'est jamais recalculé.</p>
+                    </div>
+
+                    <div id="fxParams" class="fx-panel" style="display:none;">
+                        <table class="data-table">
+                            <thead><tr><th>En vigueur dès</th><th>Base (jours)</th><th>CNSS %</th><th>AMO %</th><th>Plafond CNSS</th><th>Base de cotisation</th><th>Note</th></tr></thead>
+                            <tbody id="fxParamsBody"></tbody>
+                        </table>
+                        <form id="fxParamsForm" class="fx-params-form" style="display:none;">
+                            <h4>Nouvelle version (n'affecte jamais les bulletins déjà clôturés)</h4>
+                            <div class="form-row">
+                                <div class="form-group"><label>Date d'entrée en vigueur</label><input type="date" id="fxpEff" required></div>
+                                <div class="form-group"><label>Base mensuelle (jours)</label><input type="number" id="fxpDays" min="1" max="31" step="1" value="26" required></div>
+                                <div class="form-group"><label>CNSS (%)</label><input type="number" id="fxpCnss" min="0" max="100" step="0.01" value="4.48" required></div>
+                                <div class="form-group"><label>AMO (%)</label><input type="number" id="fxpAmo" min="0" max="100" step="0.01" value="2.26" required></div>
+                                <div class="form-group"><label>Plafond CNSS (vide = aucun)</label><input type="number" id="fxpCeil" min="0" step="0.01"></div>
+                                <div class="form-group"><label>Base de cotisation</label><select id="fxpMode"></select></div>
+                            </div>
+                            <div class="form-group"><label>Note</label><input type="text" id="fxpNote" maxlength="200"></div>
+                            <button type="submit" class="btn btn-primary">Ajouter cette version</button>
+                        </form>
+                        <p class="fx-hint">Taux et règles demandés pour l'application ; ils ne constituent pas une certification de conformité légale.</p>
+                    </div>
+                </div><!-- /salFixedPane -->
+            </section>
+
+            <!-- VENDEURS -->
+            <section id="sellers" class="section">
+                <div class="section-header">
+                    <h2>Vendeurs</h2>
+                    <button id="btnAddSeller" class="btn btn-primary admin-only">+ Nouveau Vendeur</button>
+                    <button onclick="printSellersCommissions()" class="btn btn-secondary">🖨 Imprimer / PDF</button>
+                </div>
+                <div class="filters">
+                    <label style="display:flex;align-items:center;gap:6px;">Mois :
+                        <input type="month" id="sellersMonth">
+                    </label>
+                    <button id="btnRefreshSellersPayroll" class="btn btn-sm">Actualiser</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Vendeur</th><th>Ville / Zone</th><th>Clients</th><th>Ventes nettes</th><th>Commission</th><th>Prime</th><th>Salaire</th><th>Total</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="sellersPayrollBody"></tbody>
+                    <tfoot><tr style="font-weight:700;"><td colspan="7">Total masse salariale vendeurs</td><td id="sellersPayrollTotal">0 DH</td><td></td></tr></tfoot>
+                </table>
+            </section>
+
+            <!-- CHARGES & DÉPENSES -->
+            <section id="expenses" class="section">
+                <div class="section-header">
+                    <h2>Charges &amp; Dépenses</h2>
+                    <button id="btnAddExpense" class="btn btn-primary admin-only">+ Nouvelle Dépense</button>
+                    <button onclick="printExpenses()" class="btn btn-secondary">🖨 Imprimer / PDF</button>
+                </div>
+                <div class="filters">
+                    <label style="display:flex;align-items:center;gap:6px;">Mois :
+                        <input type="month" id="expensesMonth">
+                    </label>
+                    <button id="btnRefreshExpenses" class="btn btn-sm">Actualiser</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Catégorie</th><th>Montant</th><th>Date</th><th>Mode de paiement</th><th>Description</th><th>Saisi par</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="expensesBody"></tbody>
+                    <tfoot><tr style="font-weight:700;"><td>Total charges (manuelles) du mois</td><td id="expensesTotal">0 DH</td><td colspan="5"></td></tr></tfoot>
+                </table>
+                <p style="color:#6b7280;font-size:12px;margin-top:8px;">Les catégories <strong>Salaires</strong> et <strong>Matières premières</strong> sont calculées automatiquement depuis la Masse Salariale et les Achats validés — elles ne se saisissent pas ici, afin d'éviter tout double comptage.</p>
+            </section>
+
+            <!-- UTILISATEURS -->
+            <!-- RECAP DES VENTES PAR CLIENT -->
+            <section id="sales_recap" class="section">
+                <div class="section-header"><h2>Recap des ventes par client</h2>
+                    <button id="btnExportSalesRecap" class="btn btn-secondary">⬇ Exporter (Excel)</button>
+                    <button onclick="printSalesRecap()" class="btn btn-secondary">🖨 Imprimer / PDF</button>
+                </div>
+                <div class="filters">
+                    <select id="recapClientFilter"><option value="">Tous les clients</option></select>
+                    <input type="date" id="recapStart">
+                    <input type="date" id="recapEnd">
+                    <button id="btnRefreshSalesRecap" class="btn btn-sm">Actualiser</button>
+                </div>
+                <div class="top-section"><table class="data-table"><thead><tr><th>Client</th><th>Total ventes</th><th>Nombre de BL</th><th>Total payé</th><th>Reste à payer</th><th>Dernière commande</th></tr></thead><tbody id="salesRecapBody"></tbody></table></div>
+                <div class="top-section" style="margin-top:20px;"><h3>Détail des ventes</h3><table class="data-table"><thead><tr><th>Date</th><th>BL</th><th>Client</th><th>Vendeur</th><th>Type de vente</th><th>Montant</th><th>Payé</th><th>Reste</th><th>Mode</th><th>État</th></tr></thead><tbody id="salesRecapDetailsBody"></tbody></table></div>
+            </section>
+
+            <!-- ÉTAT MENSUEL (ETAT) -->
+            <section id="etat_report" class="section">
+                <div class="section-header"><h2>État de facture mensuel (ETAT)</h2>
+                    <button id="btnEtatPrint" class="btn btn-secondary" disabled>🖨 Imprimer / PDF</button>
+                    <button id="btnEtatExport" class="btn btn-secondary" disabled>⬇ Exporter (Excel)</button>
+                </div>
+                <div class="etat-toolbar">
+                    <label class="etat-field"><span>Mois</span><select id="etatMonth"></select></label>
+                    <label class="etat-field"><span>Année</span><select id="etatYear"></select></label>
+                    <label class="etat-check"><input type="checkbox" id="etatDraft"> Inclure les brouillons</label>
+                    <button id="btnEtatGenerate" class="btn btn-primary">Générer le rapport</button>
+                </div>
+                <div id="etatKpis" class="dashboard-grid"></div>
+                <div id="etatEmpty" class="empty-state">Choisissez un mois et une année, puis cliquez sur « Générer le rapport ».</div>
+                <div id="etatSheet" class="etat-sheet" style="display:none;">
+                    <div class="etat-banner"><div class="etat-banner-title">ETAT DE FACTURE VCF</div><div class="etat-banner-month" id="etatMonthLabel"></div></div>
+                    <div class="etat-scroll"><table id="etatTable" class="etat-table"></table></div>
+                </div>
+                <details id="etatNotes" class="etat-notes" style="display:none;"><summary>Notes de calcul</summary><div id="etatNotesBody"></div></details>
+                <div id="etatVerify" class="etat-verify" style="display:none;"></div>
+            </section>
+
+            <!-- ÉTAT DES RÈGLEMENTS -->
+            <section id="settlements" class="section">
+                <div class="section-header"><h2>État des règlements</h2>
+                    <button id="btnExportSettlements" class="btn btn-secondary">⬇ Exporter (Excel)</button>
+                    <button onclick="printSettlements()" class="btn btn-secondary">🖨 Imprimer / PDF</button>
+                </div>
+                <div class="filters">
+                    <input type="date" id="settlementStart">
+                    <input type="date" id="settlementEnd">
+                    <select id="settlementClientFilter"><option value="">Tous les clients</option></select>
+                    <select id="settlementSaleType"><option value="">Tous types de vente</option><option value="Comptant">Comptant</option><option value="À crédit">À crédit</option><option value="Avec acompte">Avec acompte</option></select>
+                    <select id="settlementModeFilter"><option value="">Tous modes</option></select>
+                    <select id="settlementStatusFilter"><option value="">Tous états</option><option value="Payé">Payé</option><option value="Partiel">Partiel</option><option value="Impayé">Impayé</option><option value="En retard">En retard</option></select>
+                    <select id="settlementSellerFilter"><option value="">Tous les vendeurs</option></select>
+                    <button id="btnRefreshSettlements" class="btn btn-sm">Actualiser</button>
+                </div>
+                <div id="settlementKpis" class="dashboard-grid"></div>
+                <div class="top-section" style="margin-top:20px;overflow:auto;"><table class="data-table"><thead><tr><th>Date</th><th>Client</th><th>BL</th><th>Vendeur</th><th>Type de vente</th><th>Montant</th><th>Mode de règlement</th><th>Payé</th><th>Reste</th><th>État</th><th>Actions</th></tr></thead><tbody id="settlementsBody"></tbody></table></div>
+            </section>
+
+            <!-- HISTORIQUE DE STOCK -->
+            <section id="stock_history" class="section">
+                <div class="section-header">
+                    <h2>Historique de Stock</h2>
+                    <button id="btnExportHistory" class="btn btn-secondary">⬇ Exporter (Excel)</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="historySearch" placeholder="Rechercher (produit, code, motif)..." aria-label="Rechercher (produit, code, motif)...">
+                    <select id="historyFilterType">
+                        <option value="">Tous les mouvements</option>
+                        <option value="in">Entrée</option>
+                        <option value="out">Sortie</option>
+                    </select>
+                    <input type="date" id="historyDateStart">
+                    <input type="date" id="historyDateEnd">
+                    <button id="btnFilterHistory" class="btn btn-primary">Filtrer</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th><th>Heure</th><th>Utilisateur</th><th>Produit</th><th>Code</th>
+                            <th>Type</th><th>Quantité</th><th>Initial</th><th>Final</th><th>Motif</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockHistoryBody"></tbody>
+                </table>
+            </section>
+
+            <!-- JOURNAL D'AUDIT (admin uniquement) -->
+            <section id="audit_log" class="section">
+                <div class="section-header">
+                    <h2>Journal d'Audit</h2>
+                    <button id="btnExportAuditLog" class="btn btn-secondary">⬇ Exporter (Excel)</button>
+                </div>
+                <div class="filters">
+                    <input type="text" id="auditLogSearch" placeholder="Rechercher (utilisateur, action, détails)..." aria-label="Rechercher (utilisateur, action, détails)...">
+                    <button id="btnFilterAuditLog" class="btn btn-primary">Filtrer</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Date/Heure</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th>Détails</th></tr>
+                    </thead>
+                    <tbody id="auditLogBody"></tbody>
+                </table>
+            </section>
+
+            <!-- ADMINISTRATION SYSTÈME (Phase 3C) : backups, restore, intégrité, sessions, clôture -->
+            <section id="admin_tools" class="section">
+                <div class="section-header">
+                    <h2>Administration Système</h2>
+                </div>
+
+                <div class="admin-tools-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+                    <div class="admin-card" style="border:1px solid #e0e0e0;border-radius:8px;padding:15px;">
+                        <h3>Sauvegardes de la base</h3>
+                        <p id="lastBackupInfo" style="font-size:13px;color:#666;">Chargement...</p>
+                        <button id="btnRunBackupNow" class="btn btn-primary">Sauvegarder maintenant</button>
+                        <table class="data-table" style="margin-top:10px;">
+                            <thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th>Actions</th></tr></thead>
+                            <tbody id="backupsListBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="admin-card" style="border:1px solid #e0e0e0;border-radius:8px;padding:15px;">
+                        <h3>Vérification d'intégrité</h3>
+                        <button id="btnRunIntegrityCheck" class="btn btn-primary">Vérifier l'intégrité</button>
+                        <div id="integrityCheckResult" style="margin-top:10px;"></div>
+                    </div>
+
+                    <div class="admin-card" style="border:1px solid #e0e0e0;border-radius:8px;padding:15px;">
+                        <h3>Sessions actives</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Utilisateur</th><th>IP</th><th>Dernière activité</th><th>Actions</th></tr></thead>
+                            <tbody id="activeSessionsBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="admin-card" style="border:1px solid #e0e0e0;border-radius:8px;padding:15px;">
+                        <h3>Clôture mensuelle</h3>
+                        <div class="form-group">
+                            <label for="closingPeriodInput">Période (AAAA-MM)</label>
+                            <input type="month" id="closingPeriodInput">
+                        </div>
+                        <button id="btnCreateClosing" class="btn btn-primary">Clôturer cette période</button>
+                        <table class="data-table" style="margin-top:10px;">
+                            <thead><tr><th>Période</th><th>CA</th><th>Résultat estimé</th><th>Clôturé par</th></tr></thead>
+                            <tbody id="monthlyClosingsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="admin-card" style="border:1px solid #e0e0e0;border-radius:8px;padding:15px;margin-top:20px;">
+                    <h3>Santé du système</h3>
+                    <button id="btnRunHealthCheck" class="btn btn-secondary">Vérifier</button>
+                    <div id="healthCheckResult" style="margin-top:10px;"></div>
+                </div>
+
+                <div class="admin-card" style="border:1px solid #e0e0e0;border-radius:8px;padding:15px;margin-top:20px;">
+                    <h3>Authentification à deux facteurs (2FA) — mon compte</h3>
+                    <p style="font-size:13px;color:#666;">Réservée aux comptes Admin. Utilise une application comme Google Authenticator ou Authy.</p>
+                    <div id="twoFactorStatusArea"></div>
+                </div>
+            </section>
+
+            <!-- DEMANDES DE MODIFICATION DE STOCK (Worker → Admin/Administration) -->
+            <section id="stock_requests" class="section">
+                <div class="section-header">
+                    <h2>Demandes de modification de stock en attente</h2>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th><th>Demandé par</th><th>Produit</th><th>Code</th>
+                            <th>Quantité</th><th>Motif</th><th>Statut</th><th>Traité par</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockRequestsBody"></tbody>
+                </table>
+            </section>
+
+            <section id="users" class="section">
+                <div class="section-header">
+                    <h2>Gestion des Utilisateurs</h2>
+                    <button id="btnAddUser" class="btn btn-primary">+ Nouvel Utilisateur</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Nom d'utilisateur</th><th>Rôle</th><th>Créé le</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="usersBody"></tbody>
+                </table>
+            </section>
+            
+        </main>
+    </div>
+    
+    <!-- MODALS -->
+    
+    <!-- Modal Produit -->
+    <div id="modalProduct" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalProductTitle">Nouveau Produit</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalProduct">&times;</button>
+            </div>
+            <form id="formProduct">
+                <input type="hidden" id="productId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Code Produit</label>
+                        <input type="text" id="productCode" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Nom</label>
+                        <input type="text" id="productName" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group" id="productPriceGroup">
+                        <label>Prix</label>
+                        <input type="number" id="productPrice" step="0.01" min="0" value="0" hidden>
+                        <p class="hint-text" style="margin:6px 0 0">Les prix (distributeur / gros) se gèrent uniquement dans le module <b>Prix</b>.</p>
+                    </div>
+                    <div class="form-group">
+                        <label>Conditionnement</label>
+                        <select id="productPackaging">
+                            <option value="250g">250g</option>
+                            <option value="500g">500g</option>
+                            <option value="1kg">1kg</option>
+                            <option value="2kg">2kg</option>
+                            <option value="5kg">5kg</option>
+                            <option value="20cl">20cl</option>
+                            <option value="50cl">50cl</option>
+                            <option value="20cl PET">20cl PET</option>
+                            <option value="50cl PET">50cl PET</option>
+                            <option value="5L">5L</option>
+                            <option value="vrac/L">vrac/L</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Quantité initiale</label>
+                        <input type="number" id="productQuantity" step="0.01" min="0" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Seuil d'alerte</label>
+                        <input type="number" id="productThreshold" step="0.01" min="0" value="10">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Catégorie</label>
+                    <input type="text" id="productCategory" placeholder="VINAIGRE, KETCHUP, MAYONNAISE...">
+                </div>
+                <div class="form-group">
+                    <label>Code-barres</label>
+                    <div style="display:flex;gap:8px;">
+                        <input type="text" id="productBarcode" placeholder="Scanner ou saisir manuellement" style="flex:1;">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="startBarcodeScan('productBarcode')" aria-label="Scanner avec la caméra">📷 Scanner</button>
+                    </div>
+                </div>
+                <div id="productPackagingCompositionSection" style="display:none;border-top:1px solid #eee;margin-top:15px;padding-top:15px;">
+                    <div class="form-group">
+                        <label>Nombre d'unités par carton (optionnel)</label>
+                        <input type="number" id="productUnitsPerPackage" step="1" min="0" placeholder="Ex: 10">
+                    </div>
+                    <label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#444;">Emballages consommés automatiquement par unité produite</label>
+                    <div id="productPackagingItemsContainer" style="margin-bottom:10px;"></div>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="addPackagingItemRow()">+ Ajouter un emballage</button>
+                    <p style="font-size:11px;color:#888;margin-top:6px;">Ex : 1 bouteille + 1 bouchon + 1 étiquette par unité produite. Ces quantités seront déduites automatiquement du stock à chaque production.</p>
+                </div>
+                <p id="productPackagingHint" style="font-size:12px;color:#888;margin-top:10px;">Enregistrez d'abord le produit pour pouvoir définir son conditionnement (emballages consommés à la production).</p>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalProduct">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Ajustement Stock -->
+    <div id="modalStockAdjust" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Ajustement de Stock</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalStockAdjust">&times;</button>
+            </div>
+            <form id="formStockAdjust">
+                <input type="hidden" id="stockAdjustProductId">
+                <input type="hidden" id="stockAdjustType">
+                <p id="stockAdjustInfo"></p>
+                <div class="form-group">
+                    <label>Quantité à ajouter (+) ou retirer (-)</label>
+                    <input type="number" id="stockAdjustDelta" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Raison</label>
+                    <input type="text" id="stockAdjustReason" value="Ajustement manuel">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalStockAdjust">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Appliquer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Matière Première -->
+    <div id="modalRawMaterial" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalRawTitle">Nouvelle Matière Première</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalRawMaterial">&times;</button>
+            </div>
+            <form id="formRawMaterial">
+                <input type="hidden" id="rawId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Code</label>
+                        <input type="text" id="rawCode" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Nom</label>
+                        <input type="text" id="rawName" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Catégorie</label>
+                        <select id="rawCategory">
+                            <option value="chimique">Produits chimiques</option>
+                            <option value="emballage">Articles de conditionnement</option>
+                            <option value="naturelle">Matières premières naturelles</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Unité</label>
+                        <select id="rawUnit">
+                            <option value="kg">kg</option>
+                            <option value="g">g</option>
+                            <option value="L">L</option>
+                            <option value="pièce">pièce</option>
+                            <option value="carton de 100">carton de 100</option>
+                            <option value="bouteille">bouteille</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Quantité</label>
+                        <input type="number" id="rawQuantity" step="0.01" min="0" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Seuil d'alerte</label>
+                        <input type="number" id="rawThreshold" step="0.01" min="0" value="10">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalRawMaterial">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Recette -->
+    <div id="modalRecipe" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalRecipeTitle">Nouvelle Recette</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalRecipe">&times;</button>
+            </div>
+            <form id="formRecipe">
+                <input type="hidden" id="recipeId">
+                <div class="form-group">
+                    <label>Nom de la recette</label>
+                    <input type="text" id="recipeName" required>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="recipeDescription" rows="2"></textarea>
+                </div>
+                <div id="recipeProductsSection">
+                    <h4>Produits finis associés</h4>
+                    <small style="display:block;margin-bottom:8px;color:#666;">Produits finis (formats / conditionnements) pouvant être fabriqués avec cette recette, ex. Sauce algérienne 250 g, 500 g, 1 kg… Les quantités à fabriquer se choisissent à la « Nouvelle Production ».</small>
+                    <div id="recipeProductsContainer"><!-- Lignes « produit fini » ajoutées dynamiquement --></div>
+                    <button type="button" id="btnAddRecipeProductRow" class="btn btn-sm btn-secondary">+ Ajouter un produit fini</button>
+                </div>
+                <h4 style="margin-top:14px;">Matières premières</h4>
+                <div id="recipeIngredientsContainer">
+                    <!-- Lignes de matières premières ajoutées dynamiquement -->
+                </div>
+                <button type="button" id="btnAddIngredientRow" class="btn btn-sm btn-secondary">+ Ajouter une matière première</button>
+                <h4 style="margin-top:14px;">Composants spéciaux</h4>
+                <small style="display:block;margin-bottom:8px;color:#666;">Facultatifs et indépendants. Disponibilité illimitée : aucun stock n'est exigé ni déduit. Les quantités correspondent à UNE fournée de référence.</small>
+                <div class="special-comp" id="specVinaigreBox">
+                    <label class="special-toggle"><input type="checkbox" id="specVinaigreOn"> Vinaigre</label>
+                    <div class="special-fields" id="specVinaigreFields" hidden>
+                        <div class="form-group"><label for="specVinaigreQty">Quantité</label><input type="number" id="specVinaigreQty" step="any" min="0" inputmode="decimal"></div>
+                        <div class="form-group"><label for="specVinaigreUnit">Unité</label><select id="specVinaigreUnit"><option value="L">L</option><option value="ml">ml</option></select></div>
+                        <div class="form-group"><label for="specVinaigreDeg">Degré (ex. 6°)</label><input type="text" id="specVinaigreDeg" maxlength="20" placeholder="6°"></div>
+                    </div>
+                </div>
+                <div class="special-comp" id="specEauBox">
+                    <label class="special-toggle"><input type="checkbox" id="specEauOn"> Eau</label>
+                    <div class="special-fields" id="specEauFields" hidden>
+                        <div class="form-group"><label for="specEauQty">Quantité</label><input type="number" id="specEauQty" step="any" min="0" inputmode="decimal"></div>
+                        <div class="form-group"><label for="specEauUnit">Unité</label><select id="specEauUnit"><option value="L">L</option><option value="ml">ml</option></select></div>
+                    </div>
+                </div>
+                <small style="display:block;margin-top:8px;color:#666;">Les quantités ci-dessus correspondent à UNE fournée de référence. Le nombre de fournées et les produits à fabriquer se choisissent uniquement à la « Nouvelle Production ».</small>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalRecipe">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Fabrication (ancien, conservé pour compatibilité) -->
+    <div id="modalManufacture" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Fabriquer depuis une recette</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalManufacture">&times;</button>
+            </div>
+            <form id="formManufacture">
+                <input type="hidden" id="manufactureRecipeId">
+                <p id="manufactureRecipeInfo"></p>
+                <div class="form-group" id="manufactureQuantityGroup">
+                    <label>Quantité à fabriquer</label>
+                    <input type="number" id="manufactureQuantity" step="0.01" min="0.01">
+                </div>
+                <div class="form-group" id="manufactureLotCountGroup" style="display:none;">
+                    <label>Nombre de lots</label>
+                    <input type="number" id="manufactureLotCount" min="1" step="1" value="1">
+                    <small>Chaque lot génère automatiquement les quantités définies pour chacun des produits de cette recette.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalManufacture">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Fabriquer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Nouvelle Production -->
+    <div id="modalNewProduction" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>Nouvelle Production</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalNewProduction">&times;</button>
+            </div>
+            <form id="formNewProduction">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>1. Recette</label>
+                        <select id="newProductionRecipeId" required>
+                            <option value="">-- Choisir une recette --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="newProductionDate" required>
+                    </div>
+                </div>
+                <div id="newProductionProductsSection" style="display:none;margin-top:6px;">
+                    <h4 style="margin-bottom:4px;font-size:15px;color:#1a472a;">2. Produits finis à fabriquer</h4>
+                    <small style="display:block;margin-bottom:8px;color:#666;">Cochez un, plusieurs ou tous les produits associés à la recette, puis saisissez la quantité souhaitée pour chacun. Les produits non cochés ne sont pas inclus dans cette production.</small>
+                    <table class="data-table" style="font-size:13px;">
+                        <thead>
+                            <tr>
+                                <th style="width:36px;"><input type="checkbox" id="newProductionSelectAll" aria-label="Tout sélectionner"></th>
+                                <th>Produit fini</th><th>Format</th><th>Poids unitaire</th><th>Quantité souhaitée (unités)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="newProductionProductsBody"></tbody>
+                    </table>
+                    <p id="newProductionNoProducts" class="empty-state" style="display:none;">Cette recette n'a aucun produit fini associé : ajoutez-en dans « Modifier » la recette.</p>
+                </div>
+                <div class="form-row" id="newProductionLotRow" style="display:none;margin-top:10px;">
+                    <div class="form-group">
+                        <label>3. Nombre de fournées</label>
+                        <input type="number" id="newProductionLotCount" min="1" step="1" value="1" required>
+                        <small>Entier supérieur à zéro. Les matières premières de la recette (quantités pour UNE fournée) sont multipliées une seule fois par ce nombre.</small>
+                    </div>
+                </div>
+                <div id="newProductionPreview" style="display:none;margin-top:15px;">
+                    <h4 style="margin-bottom:10px;font-size:15px;color:#1a472a;">4. Récapitulatif des matières premières</h4>
+                    <table class="data-table" style="font-size:12px;">
+                        <thead>
+                            <tr><th>Matière première</th><th>Stock disponible</th><th>Quantité nécessaire</th><th>Restant estimé</th><th>Statut</th></tr>
+                        </thead>
+                        <tbody id="newProductionPreviewBody"></tbody>
+                    </table>
+                    <div id="newProductionWeightInfo" style="margin-top:8px;font-size:12px;color:#555;"></div>
+                    <div id="newProductionWeightWarning" style="margin-top:6px;font-size:12px;color:#8a6d00;background:#fff8e1;border-radius:6px;padding:6px 8px;display:none;"></div>
+                    <div id="newProductionStockError" style="color:#dc3545;margin-top:10px;font-weight:600;font-size:13px;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalNewProduction">Annuler</button>
+                    <button type="submit" class="btn btn-primary" id="btnConfirmProduction" disabled>Valider la production</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Bon de Livraison -->
+    <div id="modalDeliveryNote" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalDeliveryTitle">Nouveau Bon de Livraison</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalDeliveryNote">&times;</button>
+            </div>
+            <form id="formDeliveryNote">
+                <input type="hidden" id="deliveryNoteId">
+                <div class="form-row">
+    <div class="form-group">
+        <label>Client</label>
+        <select id="deliveryClientId" required></select>
+    </div>
+
+    <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="deliveryDate" required>
+    </div>
+</div>
+
+<!-- Choix du nom à afficher -->
+<div class="form-group" id="deliveryClientNameChoiceGroup" style="display:none;">
+    <label>Nom à afficher sur le document</label>
+
+    <div class="radio-group">
+        <label>
+            <input
+                type="radio"
+                name="deliveryNameChoice"
+                value="real"
+                checked
+            >
+            Nom réel
+        </label>
+
+        <label>
+            <input
+                type="radio"
+                name="deliveryNameChoice"
+                value="alias"
+            >
+            Nom alias
+        </label>
+    </div>
+</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Ville</label>
+                        <input type="text" id="deliveryCity">
+                    </div>
+                    <div class="form-group">
+                        <label>Type de vente</label>
+                        <select id="deliverySaleType">
+                            <option value="Comptant">Comptant</option>
+                            <option value="À crédit">À crédit</option>
+                            <option value="Avec acompte">Avec acompte</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Mode de règlement</label>
+                        <select id="deliveryPaymentMode"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Mode de livraison</label>
+                        <select id="deliveryModeLivraison">
+                            <option value="enlevement">Livraison par le client</option>
+                            <option value="livree">Livraison par VCF</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Déclaration</label>
+                        <select id="deliveryDeclaration">
+                            <option value="Non déclaré">Non déclaré</option>
+                            <option value="Déclaré">Déclaré</option>
+                        </select>
+                        <p style="font-size:11px;color:#888;margin-top:4px;">Un BL "Non déclaré" ne peut pas être facturé.</p>
+                    </div>
+                </div>
+                <div class="form-group" id="deliveryDueDateGroup" style="display:none;">
+                    <label>Date d'échéance (Crédit)</label>
+                    <input type="date" id="deliveryDueDate">
+                    <p style="font-size:11px;color:#888;margin-top:4px;">Permet de détecter automatiquement un règlement "En retard" dans État des règlements, une fois l'échéance dépassée.</p>
+                </div>
+                <div class="form-group">
+                    <label>Vendeur</label>
+                    <select id="deliverySellerId"><option value="">— Aucun —</option></select>
+                    <p style="font-size:11px;color:#888;margin-top:4px;">Le vendeur assigné au client est proposé automatiquement ; modifiable si nécessaire.</p>
+                </div>
+                <div class="form-group" id="deliveryOtherPaymentGroup" style="display:none;">
+                    <label>Précisez le mode de paiement</label>
+                    <input type="text" id="deliveryOtherPayment">
+                </div>
+                <div class="form-row" id="deliveryInitialPaymentRow">
+                    <div class="form-group">
+                        <label>Règlement initial (DH)</label>
+                        <input type="number" id="deliveryInitialPayment" min="0" step="0.01" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Mode du règlement initial</label>
+                        <select id="deliveryInitialPaymentMode"></select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Afficher les prix sur le document</label>
+                    <select id="deliveryShowPrices">
+                        <option value="1">Oui</option>
+                        <option value="0">Non</option>
+                    </select>
+                    <p style="font-size:11px;color:#888;margin-top:4px;">Présentation de l'impression uniquement : les prix restent enregistrés.</p>
+                </div>
+                <div class="form-group" id="deliveryInitialPaymentInfo" style="display:none;">
+                    <small style="color:#777;">Le règlement initial est facultatif. Le solde restant sera suivi dans « État des règlements ».</small>
+                </div>
+                <div class="totals-box" id="deliveryTotals">
+                    <div>Sous-total : <span id="deliverySubtotal">0.00</span> DH</div>
+                    <div>Remise (<span id="deliveryDiscountPct">0</span>%) : <span id="deliveryDiscountAmount">0.00</span> DH</div>
+                    <div class="total-line">Total : <span id="deliveryTotal">0.00</span> DH</div>
+                </div>
+                <h4>Lignes de produits</h4>
+                <table class="data-table" id="deliveryItemsTable">
+                    <thead>
+                        <tr><th>Produit</th><th>Code</th><th>Conditionnement</th><th>P.U</th><th>Qté</th><th>Sous-total</th><th></th></tr>
+                    </thead>
+                    <tbody id="deliveryItemsBody"></tbody>
+                </table>
+                <button type="button" id="btnAddDeliveryItem" class="btn btn-sm btn-secondary">+ Ajouter une ligne</button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="startBarcodeScan('_deliveryBarcodeTarget')" aria-label="Scanner un produit">📷 Scanner un produit</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalDeliveryNote">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Facture -->
+    <div id="modalInvoice" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalInvoiceTitle">Nouvelle Facture</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalInvoice">&times;</button>
+            </div>
+            <form id="formInvoice">
+                <input type="hidden" id="invoiceId">
+                <input type="hidden" id="invoiceDeliveryNoteId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Client</label>
+                        <select id="invoiceClientId" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="invoiceDate" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Mode de Paiement</label>
+                        <select id="invoicePaymentMode">
+                            <option value="Espèces">Espèces</option>
+                            <option value="Chèque">Chèque</option>
+                            <option value="Virement bancaire">Virement bancaire</option>
+                            <option value="Carte bancaire">Carte bancaire</option>
+                            <option value="Traite">Traite</option>
+                            <option value="Prélèvement bancaire">Prélèvement bancaire</option>
+                            <option value="Autre">Autre...</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="invoiceOtherPaymentGroup" style="display:none;">
+                        <label>Précisez</label>
+                        <input type="text" id="invoiceOtherPayment">
+                    </div>
+                </div>
+                <div class="totals-box" id="invoiceTotals">
+                    <div>Sous-total brut : <span id="invoiceSubtotalBrut">0.00</span> DH</div>
+                    <div>Remise (<span id="invoiceDiscountPct">0</span>%) : <span id="invoiceDiscountAmount">0.00</span> DH</div>
+                    <div>HT : <span id="invoiceHT">0.00</span> DH</div>
+                    <div>TVA (20%) : <span id="invoiceTVA">0.00</span> DH</div>
+                    <div class="total-line">TTC : <span id="invoiceTTC">0.00</span> DH</div>
+                </div>
+                <h4>Lignes de produits</h4>
+                <table class="data-table" id="invoiceItemsTable">
+                    <thead>
+                        <tr><th>Produit</th><th>Code</th><th>Conditionnement</th><th>P.U</th><th>Qté</th><th>Sous-total</th><th></th></tr>
+                    </thead>
+                    <tbody id="invoiceItemsBody"></tbody>
+                </table>
+                <button type="button" id="btnAddInvoiceItem" class="btn btn-sm btn-secondary">+ Ajouter une ligne</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalInvoice">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Bon de Retour -->
+    <div id="modalReturnNote" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalReturnTitle">Nouveau Bon de Retour</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalReturnNote">&times;</button>
+            </div>
+            <form id="formReturnNote">
+                <input type="hidden" id="returnNoteId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Client</label>
+                        <select id="returnClientId" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="returnDate" required>
+                    </div>
+                </div>
+                <h4>Lignes de retour</h4>
+                <table class="data-table" id="returnItemsTable">
+                    <thead>
+                        <tr>
+                            <th>Produit</th><th>Code</th><th>Conditionnement</th><th>Qté</th>
+                            <th>État</th><th>Observation</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="returnItemsBody"></tbody>
+                </table>
+                <button type="button" id="btnAddReturnItem" class="btn btn-sm btn-secondary">+ Ajouter une ligne</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalReturnNote">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Bon de Charge -->
+    <div id="modalProductionOrder" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalPOTitle">Nouvel Ordre de Production</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalProductionOrder">&times;</button>
+            </div>
+            <form id="formProductionOrder">
+                <input type="hidden" id="poId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="poDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Responsable</label>
+                        <select id="poResponsible"><option value="">— Choisir un client —</option></select>
+                    </div>
+                </div>
+                <h4>Produits à fabriquer</h4>
+                <table class="data-table" id="poLinesTable">
+                    <thead>
+                        <tr><th>Produit</th><th>Nombre de lots</th><th>Unités par lot</th><th>Unités produites</th><th></th></tr>
+                    </thead>
+                    <tbody id="poLinesBody"></tbody>
+                </table>
+                <button type="button" id="btnAddPoLine" class="btn btn-sm btn-secondary">+ Ajouter un produit</button>
+                <p id="poLinesLockedNote" style="display:none;background:#fff3cd;padding:8px 10px;border-radius:6px;font-size:12px;margin:10px 0;">Production terminée ou annulée : les produits et quantités ne sont plus modifiables (date et responsable restent modifiables sur une production terminée).</p>
+                <p id="poProductionPreview" style="background:#f5f5f5;padding:10px;border-radius:6px;margin:10px 0;">Sélectionnez un produit et un nombre de lots</p>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalProductionOrder">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Bon de Commande -->
+    <div id="modalPurchaseOrder" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalPurchaseTitle">Nouvelle Commande</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalPurchaseOrder">&times;</button>
+            </div>
+            <form id="formPurchaseOrder">
+                <input type="hidden" id="purchaseOrderId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Fournisseur</label>
+                        <select id="purchaseSupplierId" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="purchaseDate" required>
+                    </div>
+                </div>
+                <h4>Lignes de commande</h4>
+                <table class="data-table" id="purchaseItemsTable">
+                    <thead>
+                        <tr><th>Matière</th><th>Qté</th><th>P.U</th><th>Sous-total</th><th></th></tr>
+                    </thead>
+                    <tbody id="purchaseItemsBody"></tbody>
+                </table>
+                <button type="button" id="btnAddPurchaseItem" class="btn btn-sm btn-secondary">+ Ajouter une ligne</button>
+                <div class="totals-box">
+                    <div class="total-line">Total : <span id="purchaseTotal">0.00</span> DH</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalPurchaseOrder">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Bon de Commande Ventes -->
+    <div id="modalSalesOrder" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalSalesTitle">Nouvelle Commande Client</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalSalesOrder">&times;</button>
+            </div>
+            <form id="formSalesOrder">
+                <input type="hidden" id="salesOrderId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Client</label>
+                        <select id="salesClientId" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="salesDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="salesPriceType">Type de prix</label>
+                        <select id="salesPriceType" required>
+                            <option value="Prix distributeur">Prix distributeur</option>
+                            <option value="Prix gros">Prix gros</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Notes</label>
+                    <textarea id="salesNotes" rows="2"></textarea>
+                </div>
+                <h4>Lignes de commande</h4>
+                <table class="data-table" id="salesItemsTable">
+                    <thead>
+                        <tr><th>Produit</th><th>Code</th><th>Conditionnement</th><th>Qté</th><th>P.U HT</th><th>Total HT</th><th></th></tr>
+                    </thead>
+                    <tbody id="salesItemsBody"></tbody>
+                </table>
+                <button type="button" id="btnAddSalesItem" class="btn btn-sm btn-secondary">+ Ajouter une ligne</button>
+                <div class="totals-box">
+                    <div class="total-line">Total HT : <span id="salesTotal">0.00</span> DH</div>
+                    <div class="total-line">TVA : <span id="salesTva">0.00</span> DH</div>
+                    <div class="total-line"><b>Total TTC : <span id="salesTtc">0.00</span> DH</b></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalSalesOrder">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Client -->
+    <div id="modalClient" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalClientTitle">Nouveau Client</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalClient">&times;</button>
+            </div>
+            <form id="formClient">
+                <input type="hidden" id="clientId">
+                <div class="form-group">
+                    <label>Nom</label>
+                    <input type="text" id="clientName" required>
+                </div>
+                <div class="form-group">
+                    <label>Adresse</label>
+                    <input type="text" id="clientAddress">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Ville</label>
+                        <input type="text" id="clientCity">
+                    </div>
+                    <div class="form-group">
+                        <label>Téléphone</label>
+                        <input type="text" id="clientPhone">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Remise (%)</label>
+                        <input type="number" id="clientDiscount" step="0.01" min="0" max="100" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>ICE</label>
+                        <input type="text" id="clientIce">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Vendeur assigné</label>
+                    <select id="clientSellerId"><option value="">— Aucun —</option></select>
+                    <p style="font-size:11px;color:#888;margin-top:4px;">Ce vendeur sera proposé automatiquement lors de la création d'un Bon de Livraison pour ce client, et perçoit une commission sur ses ventes.</p>
+                </div>
+                <div id="clientAdminOnlyFields">
+                    <div class="form-group">
+                        <label>Alias (nom affiché sur les documents imprimés)</label>
+                        <input type="text" id="clientAlias" placeholder="Laisser vide pour utiliser le nom réel">
+                        <p style="font-size:11px;color:#888;margin-top:4px;">Le nom réel n'est jamais modifié dans la base. L'alias, s'il est défini, remplace uniquement l'affichage sur les BL, factures et bons de retour.</p>
+                    </div>
+                    <div class="form-group">
+                        <label>Modes de règlement autorisés</label>
+                        <div id="clientPaymentModesContainer" style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px;"></div>
+                        <p style="font-size:11px;color:#888;margin-top:4px;">Aucune case cochée = tous les modes de règlement sont autorisés (comportement par défaut).</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalClient">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Fournisseur -->
+    <div id="modalSupplier" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalSupplierTitle">Nouveau Fournisseur</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalSupplier">&times;</button>
+            </div>
+            <form id="formSupplier">
+                <input type="hidden" id="supplierId">
+                <div class="form-group">
+                    <label>Nom</label>
+                    <input type="text" id="supplierName" required>
+                </div>
+                <div class="form-group">
+                    <label>Contact</label>
+                    <input type="text" id="supplierContact">
+                </div>
+                <div class="form-group">
+                    <label>Téléphone</label>
+                    <input type="text" id="supplierPhone">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalSupplier">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Phase 20 : Modal fiche salarié à salaire fixe -->
+    <div id="modalFixedEmp" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalFixedEmpTitle">Nouveau salarié à salaire fixe</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalFixedEmp">&times;</button>
+            </div>
+            <form id="formFixedEmp">
+                <input type="hidden" id="fxeId">
+                <h4 class="fx-h4">Informations personnelles</h4>
+                <div class="form-row">
+                    <div class="form-group"><label>Matricule</label><input type="text" id="fxeMatricule" maxlength="30"></div>
+                    <div class="form-group"><label>Nom et prénom *</label><input type="text" id="fxeName" maxlength="120" required></div>
+                    <div class="form-group"><label>N° CIN</label><input type="text" id="fxeCin" maxlength="30"></div>
+                    <div class="form-group"><label>Date de naissance</label><input type="date" id="fxeBirth"></div>
+                    <div class="form-group"><label>Téléphone</label><input type="text" id="fxePhone" maxlength="30"></div>
+                </div>
+                <div class="form-group"><label>Adresse</label><input type="text" id="fxeAddress" maxlength="250"></div>
+                <h4 class="fx-h4">Informations professionnelles</h4>
+                <div class="form-row">
+                    <div class="form-group"><label>Date d'embauche</label><input type="date" id="fxeHire"></div>
+                    <div class="form-group"><label>Poste / fonction</label><input type="text" id="fxePosition" maxlength="80"></div>
+                    <div class="form-group"><label>Service</label><input type="text" id="fxeDept" maxlength="80"></div>
+                    <div class="form-group"><label>Statut</label><input type="text" id="fxeStatus" maxlength="60"></div>
+                    <div class="form-group"><label>N° CNSS (si existant)</label><input type="text" id="fxeCnss" maxlength="30"></div>
+                    <div class="form-group"><label>AMO (info)</label><input type="text" id="fxeAmo" maxlength="60"></div>
+                    <div class="form-group"><label>CIMR (info)</label><input type="text" id="fxeCimr" maxlength="60"></div>
+                    <div class="form-group"><label>Mode de paiement</label><input type="text" id="fxePay" maxlength="80"></div>
+                </div>
+                <h4 class="fx-h4">Informations salariales (DH / mois)</h4>
+                <div class="form-row">
+                    <div class="form-group"><label>Salaire de base mensuel *</label><input type="number" id="fxeBase" step="0.01" min="0" required></div>
+                    <div class="form-group"><label>Indemnité de transport</label><input type="number" id="fxeTransport" step="0.01" min="0"></div>
+                    <div class="form-group"><label>Indemnité de repas</label><input type="number" id="fxeMeal" step="0.01" min="0"></div>
+                    <div class="form-group"><label>Autre prime / indemnité</label><input type="number" id="fxeOther" step="0.01" min="0"></div>
+                    <div class="form-group"><label>Libellé de cette prime</label><input type="text" id="fxeOtherLabel" maxlength="60"></div>
+                </div>
+                <label id="fxeActiveRow" style="display:none;align-items:center;gap:6px;"><input type="checkbox" id="fxeActive" checked> Fiche active (une fiche désactivée n'alimente plus la liste des postes ni la paie du mois)</label>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalFixedEmp">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Phase 20 : Modal récapitulatif / clôture d'un bulletin -->
+    <div id="modalFixedSlip" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="fxsTitle">Bulletin</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalFixedSlip">&times;</button>
+            </div>
+            <div id="fxsBody" style="padding:14px 19px;"></div>
+        </div>
+    </div>
+
+    <!-- Modal Employé -->
+    <div id="modalEmployee" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalEmployeeTitle">Nouvel Employé</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalEmployee">&times;</button>
+            </div>
+            <form id="formEmployee">
+                <input type="hidden" id="employeeId">
+                <div class="form-group">
+                    <label>Nom</label>
+                    <input type="text" id="employeeName" required>
+                </div>
+                <div class="form-group">
+                    <label>Poste</label>
+                    <input type="text" id="employeePosition">
+                </div>
+                <div class="form-group">
+                    <label>Taux horaire (DH)</label>
+                    <input type="number" id="employeeHourlyRate" step="0.01" min="0" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalEmployee">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Salaire -->
+    <div id="modalSalaryRecord" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Enregistrer des heures</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalSalaryRecord">&times;</button>
+            </div>
+            <form id="formSalaryRecord">
+                <div class="form-group">
+                    <label>Employé</label>
+                    <select id="salaryEmployeeId" required></select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="salaryDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Heures travaillées</label>
+                        <input type="number" id="salaryHours" step="0.5" min="0" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Mois</label>
+                        <select id="salaryMonth">
+                            <option value="1">Janvier</option><option value="2">Février</option>
+                            <option value="3">Mars</option><option value="4">Avril</option>
+                            <option value="5">Mai</option><option value="6">Juin</option>
+                            <option value="7">Juillet</option><option value="8">Août</option>
+                            <option value="9">Septembre</option><option value="10">Octobre</option>
+                            <option value="11">Novembre</option><option value="12">Décembre</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Année</label>
+                        <input type="number" id="salaryYear" min="2020" max="2100" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalSalaryRecord">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Prime Employé -->
+    <div id="modalEmployeePremium" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Prime — <span id="employeePremiumEmployeeName"></span></h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalEmployeePremium">&times;</button>
+            </div>
+            <form id="formEmployeePremium">
+                <input type="hidden" id="employeePremiumEmployeeId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Mois</label>
+                        <input type="month" id="employeePremiumMonth" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Montant (DH)</label>
+                        <input type="number" id="employeePremiumAmount" step="0.01" min="0" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Description (optionnel)</label>
+                    <input type="text" id="employeePremiumDescription">
+                </div>
+                <div id="employeePremiumExisting" style="margin:10px 0;"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalEmployeePremium">Fermer</button>
+                    <button type="submit" class="btn btn-primary">Ajouter la prime</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Vendeur -->
+    <div id="modalSeller" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalSellerTitle">Nouveau Vendeur</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalSeller">&times;</button>
+            </div>
+            <form id="formSeller">
+                <input type="hidden" id="sellerId">
+                <div class="form-group">
+                    <label>Nom</label>
+                    <input type="text" id="sellerName" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Ville / Zone</label>
+                        <input type="text" id="sellerZone">
+                    </div>
+                    <div class="form-group">
+                        <label>Téléphone</label>
+                        <input type="text" id="sellerPhone">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Salaire fixe mensuel (DH)</label>
+                    <input type="number" id="sellerFixedSalary" step="0.01" min="0" value="0" required>
+                </div>
+                <div class="form-group">
+                    <label>Taux de commission (%)</label>
+                    <input type="number" id="sellerCommissionRate" step="0.01" min="0" max="100" value="0" required>
+                </div>
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:8px;font-weight:400;">
+                        <input type="checkbox" id="sellerActive" checked> Vendeur actif
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalSeller">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Prime Vendeur -->
+    <div id="modalSellerPremium" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Prime — <span id="sellerPremiumSellerName"></span></h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalSellerPremium">&times;</button>
+            </div>
+            <form id="formSellerPremium">
+                <input type="hidden" id="sellerPremiumSellerId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Mois</label>
+                        <input type="month" id="sellerPremiumMonth" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Montant (DH)</label>
+                        <input type="number" id="sellerPremiumAmount" step="0.01" min="0" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Description (optionnel)</label>
+                    <input type="text" id="sellerPremiumDescription">
+                </div>
+                <div id="sellerPremiumExisting" style="margin:10px 0;"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalSellerPremium">Fermer</button>
+                    <button type="submit" class="btn btn-primary">Ajouter la prime</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Détail Vendeur (PARTIE 14) -->
+    <div id="modalSellerDetail" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modalSellerDetailTitle">Détail Vendeur</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalSellerDetail">&times;</button>
+            </div>
+            <div id="sellerDetailInfo"></div>
+            <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:16px;">
+                <div style="flex:1;min-width:200px;">
+                    <h4>Clients assignés</h4>
+                    <ul id="sellerDetailClients"></ul>
+                </div>
+                <div style="flex:1;min-width:200px;">
+                    <h4>Produits vendus (ce mois)</h4>
+                    <ul id="sellerDetailProducts"></ul>
+                </div>
+            </div>
+            <h4 style="margin-top:16px;">Ventes du mois (Bons de Livraison)</h4>
+            <table class="data-table">
+                <thead><tr><th>Numéro</th><th>Client</th><th>Date</th><th>Montant</th><th>Statut</th></tr></thead>
+                <tbody id="sellerDetailNotes"></tbody>
+            </table>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary modal-close" data-modal="modalSellerDetail">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Charge / Dépense -->
+    <div id="modalExpense" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalExpenseTitle">Nouvelle Dépense</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalExpense">&times;</button>
+            </div>
+            <form id="formExpense">
+                <input type="hidden" id="expenseId">
+                <div class="form-group">
+                    <label>Catégorie</label>
+                    <select id="expenseCategory" required></select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Montant (DH)</label>
+                        <input type="number" id="expenseAmount" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Mois</label>
+                        <input type="month" id="expenseMonth" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Date du paiement</label>
+                        <input type="date" id="expenseDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Mode de paiement</label>
+                        <select id="expensePaymentMode">
+                            <option value="">—</option>
+                            <option value="Espèces">Espèces</option>
+                            <option value="Chèque">Chèque</option>
+                            <option value="Virement">Virement</option>
+                            <option value="Autre">Autre</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group" id="expenseDescriptionGroup">
+                    <label id="expenseDescriptionLabel">Description</label>
+                    <input type="text" id="expenseDescription">
+                    <small id="expenseDescriptionHint" style="display:none;color:#777;">Précisez librement la nature de cette dépense.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalExpense">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Utilisateur -->
+    <div id="modalUser" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalUserTitle">Nouvel Utilisateur</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalUser">&times;</button>
+            </div>
+            <form id="formUser">
+                <input type="hidden" id="userId">
+                <div class="form-group">
+                    <label>Nom d'utilisateur</label>
+                    <input type="text" id="userUsername" required>
+                </div>
+                <div class="form-group">
+                    <label>Mot de passe</label>
+                    <input type="password" id="userPassword" required>
+                </div>
+                <div class="form-group">
+                    <label>Rôle</label>
+                    <select id="userRole">
+                        <option value="worker">Worker (Ouvrier)</option>
+                        <option value="administration">Administration</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Poste</label>
+                    <select id="userPoste">
+                        <option value="">—</option>
+                    </select>
+                </div>
+                <div class="form-group" id="userPermissionsGroup" style="display:none;">
+                    <label>Permissions par module</label>
+                    <div id="userPermissionsList" class="permissions-grid" style="border:1px solid #ccc;border-radius:6px;padding:10px;background:#fafafa;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary modal-close" data-modal="modalUser">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Modal Historique Client -->
+    <div id="modalClientHistory" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>Historique Client</h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalClientHistory">&times;</button>
+            </div>
+            <div id="clientHistoryContent">
+                <h4>Bons de Livraison</h4>
+                <table class="data-table"><tbody id="historyDeliveriesBody"></tbody></table>
+                <h4>Factures</h4>
+                <table class="data-table"><tbody id="historyInvoicesBody"></tbody></table>
+                <h4>Bons de Retour</h4>
+                <table class="data-table"><tbody id="historyReturnsBody"></tbody></table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalClientStatement" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>Relevé de Compte — <span id="statementClientName"></span></h3>
+                <button class="modal-close" aria-label="Fermer" data-modal="modalClientStatement">&times;</button>
+            </div>
+            <table class="data-table">
+                <thead><tr><th>Date</th><th>Type</th><th>Référence</th><th>Débit</th><th>Crédit</th><th>Solde</th></tr></thead>
+                <tbody id="statementBody"></tbody>
+            </table>
+            <div style="text-align:right;margin-top:12px;font-size:16px;">
+                <strong>Solde final : <span id="statementFinalBalance"></span></strong>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-modal="modalClientStatement" onclick="closeModal('modalClientStatement')">Fermer</button>
+                <button type="button" class="btn btn-primary" onclick="printClientStatement()">Imprimer</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Phase 4 §9 : Panneau latéral (Client / Produit / Fournisseur / Vendeur) — aperçu
+         rapide sans quitter la page ni perdre le contexte (filtres/tri/page en cours). -->
+    <div id="sidePanelOverlay" class="side-panel-overlay" onclick="closeSidePanel()"></div>
+    <aside id="sidePanel" class="side-panel" aria-hidden="true">
+        <div class="side-panel-header">
+            <h3 id="sidePanelTitle">—</h3>
+            <button type="button" class="side-panel-close" aria-label="Fermer" onclick="closeSidePanel()">&times;</button>
+        </div>
+        <div id="sidePanelBody" class="side-panel-body"></div>
+        <div id="sidePanelFooter" class="side-panel-footer"></div>
+    </aside>
+
+    <!-- Zone d'impression cachée -->
+    <div id="printArea" style="display:none;"></div>
+    
+    <div id="modalFreeIssue" class="modal">
+        <div class="modal-content modal-large fi-modal">
+            <div class="modal-header">
+                <h3 id="fiFormTitle">Nouveau bon de sortie gratuite</h3>
+                <button type="button" class="modal-close" aria-label="Fermer" data-modal="modalFreeIssue">&times;</button>
+            </div>
+            <div class="fi-body">
+                <h4 class="fi-section">Bénéficiaire et informations du bon</h4>
+                <div class="form-row">
+                    <div class="form-group"><label for="fiName">Nom du bénéficiaire *</label><input type="text" id="fiName" maxlength="120" autocomplete="off"></div>
+                    <div class="form-group"><label for="fiDate">Date</label><input type="date" id="fiDate"></div>
+                    <div class="form-group"><label for="fiType">Type de bénéficiaire</label><select id="fiType"><option value="">—</option><option>Client</option><option>Employé</option><option>Responsable</option><option>Autre</option></select></div>
+                    <div class="form-group"><label for="fiReason">Motif <span class="fi-opt">(facultatif)</span></label><input type="text" id="fiReason" maxlength="300"></div>
+                    <div class="form-group fi-span-all"><label for="fiComment">Commentaire <span class="fi-opt">(facultatif)</span></label><input type="text" id="fiComment" maxlength="600"></div>
+                </div>
+                <h4 class="fi-section">Produits remis</h4>
+                <div class="fi-table-wrap">
+                    <table class="data-table fi-lines-table"><thead><tr><th>Produit</th><th>Unité</th><th class="n">Disponible</th><th>Quantité</th><th></th></tr></thead><tbody id="fiLines"></tbody></table>
+                </div>
+                <button type="button" id="btnFiAddLine" class="btn btn-sm btn-secondary fi-add">+ Ajouter un produit</button>
+            </div>
+            <div class="modal-footer fi-footer">
+                <button type="button" class="btn btn-secondary modal-close" data-modal="modalFreeIssue">Annuler</button>
+                <button type="button" id="btnFiSaveDraft" class="btn btn-secondary">Enregistrer en brouillon</button>
+                <button type="button" id="btnFiValidate" class="btn btn-primary">Valider la sortie</button>
+            </div>
+        </div>
+    </div>
+    <div id="modalFreeIssueView" class="modal"><div class="modal-content" id="fiDetail"></div></div>
+    <script src="/static/js/preva.js?v=p16"></script>
+    <script src="/static/js/app.js?v=p21"></script>
+    <script src="/static/js/traceability.js"></script>
+    <script src="/static/js/reception.js"></script>
+    <script src="/static/js/etat.js?v=p16"></script>
+    <script src="/static/js/free_issue.js?v=p21"></script>
+    <script src="/static/js/fixed_payroll.js?v=p21"></script>
+    <script src="/static/js/ui-polish.js"></script>
+</body>
+</html>

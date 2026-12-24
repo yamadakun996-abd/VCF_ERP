@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V.C.F - Connexion</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a472a 0%, #2d5a3f 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 400px;
+        }
+        .logo-area {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .logo-area h1 {
+            color: #1a472a;
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        .logo-area p {
+            color: #666;
+            font-size: 13px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: border-color 0.3s;
+        }
+        .form-group input:focus {
+            outline: none;
+            border-color: #1a472a;
+        }
+        .btn-login {
+            width: 100%;
+            padding: 14px;
+            background: #1a472a;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .btn-login:hover {
+            background: #0f2e1a;
+        }
+        .alert {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+        }
+        .alert-error {
+            background: #fee;
+            color: #c33;
+            border: 1px solid #fcc;
+        }
+        .alert-info {
+            background: #e8f4e8;
+            color: #1a472a;
+            border: 1px solid #b8d4b8;
+            display: block;
+        }
+        .company-info {
+            text-align: center;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            font-size: 11px;
+            color: #888;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="logo-area">
+            <h1>V.C.F</h1>
+            <p>Vinaigrerie Continentale de Fès</p>
+        </div>
+        
+        <div class="alert alert-info">
+            <strong>Compte par défaut :</strong> admin / (ADMIN_PASSWORD)<br>
+            <small>Veuillez changer le mot de passe après la première connexion.</small>
+        </div>
+        
+        <div id="loginAlert" class="alert alert-error"></div>
+        
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="username">Identifiant</label>
+                <input type="text" id="username" name="username" required autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn-login">Se connecter</button>
+        </form>
+
+        <form id="twoFactorForm" style="display:none;">
+            <div class="form-group">
+                <label for="twoFactorCode">Code de vérification (application d'authentification)</label>
+                <input type="text" id="twoFactorCode" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 ou code de récupération">
+            </div>
+            <button type="submit" class="btn-login">Valider</button>
+        </form>
+        
+        <div class="company-info">
+            55 AV Wafae Q.I. Bensouda - Fès - Maroc<br>
+            Tél : 0600000000 | ICE : 000000000000000
+        </div>
+    </div>
+    
+    <script>
+        document.getElementById("loginForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const username = document.getElementById("username").value.trim();
+            const password = document.getElementById("password").value;
+            const alertBox = document.getElementById("loginAlert");
+
+            try {
+                const res = await fetch("/api/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+                if (data.success && data.require_2fa) {
+                    document.getElementById("loginForm").style.display = "none";
+                    document.getElementById("twoFactorForm").style.display = "block";
+                    alertBox.style.display = "none";
+                    document.getElementById("twoFactorCode").focus();
+                } else if (data.success) {
+                    window.location.href = "/app";
+                } else {
+                    alertBox.textContent = data.error || "Erreur de connexion";
+                    alertBox.style.display = "block";
+                }
+            } catch (err) {
+                alertBox.textContent = "Erreur réseau";
+                alertBox.style.display = "block";
+            }
+        });
+
+        document.getElementById("twoFactorForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const code = document.getElementById("twoFactorCode").value.trim();
+            const alertBox = document.getElementById("loginAlert");
+            try {
+                const res = await fetch("/api/login/2fa", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ code })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    window.location.href = "/app";
+                } else {
+                    alertBox.textContent = data.error || "Code invalide";
+                    alertBox.style.display = "block";
+                }
+            } catch (err) {
+                alertBox.textContent = "Erreur réseau";
+                alertBox.style.display = "block";
+            }
+        });
+    </script>
+</body>
+</html>

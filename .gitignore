@@ -1,0 +1,6 @@
+.secret_key
+*.db
+backups/
+*.log
+__pycache__/
+.env
